@@ -1,7 +1,14 @@
+import { createUpdateProduct } from "@/core/products/actions/create-update-product.action";
 import { getProductById } from "@/core/products/actions/get-product-by-id.action";
-import { useQuery } from "@tanstack/react-query";
+import { Product } from "@/core/products/interfaces/product.interface";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+import { Alert } from "react-native";
 
 const useProduct = (productId: string) => {
+  const queryClient = useQueryClient();
+  const productIdRef = useRef(productId); // new or UUID
+
   const productQuery = useQuery({
     queryKey: ["products", productId],
     queryFn: () => getProductById(productId),
@@ -9,10 +16,33 @@ const useProduct = (productId: string) => {
   });
 
   // Mutation
-  // Mantener el id del producto en caso de ser uno nuevo
+  const productMutation = useMutation({
+    mutationFn: async (data: Product) =>
+      createUpdateProduct({
+        ...data,
+        id: productIdRef.current,
+      }),
+    onSuccess: (data: Product) => {
+      productIdRef.current = data.id;
 
+      queryClient.invalidateQueries({
+        queryKey: ["products", "infinite"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["products", data.id],
+      });
+
+      Alert.alert(
+        "Producto guardado",
+        `El producto ${data.title} se guardó correctamente.`,
+      );
+    },
+  });
+
+  // Mantener el id del producto en caso de ser uno nuevo
   return {
     productQuery,
+    productMutation,
   };
 };
 
